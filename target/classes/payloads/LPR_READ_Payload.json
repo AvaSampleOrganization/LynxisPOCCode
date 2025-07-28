@@ -1,0 +1,20 @@
+{
+	"device_uuid": "7d0ad7a0-1947-4f4b-9334-f247919750de",
+	"io_type": "DEVICE_IO",
+	"lane_uuid": "0e87b11a-5b60-4c37-865e-94d4850fcb64",
+	"area_uuid": "f26d48dd-5180-4472-916d-98921970d6c7",
+	"io_port": "8080",
+	"status": true,
+	"topic": "DATA_CAPTURE_INPUT_LPR_READ",
+	"data": {
+		"event_id": "EV001",
+		"event_guid": "GUID-1234567890",
+		"record_id": "REC001",
+		"lane_id": "LN001",
+		"lane_name": "INGATE_LANE_001",
+		"lp_number": "NY-72-BF9132",
+		"confidence": "0.95",
+		"character_confidence": "0.92",
+		"result_index": "1"
+	}
+}

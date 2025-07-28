@@ -1,0 +1,69 @@
+{
+  "data": {
+    "event_id": "8ff2d72c09ea7701",
+    "portal_id": "HIALEAHPORTALIN01",
+    "portal_version": "4.9.6.4",
+    "visit_mission_id": "12345",
+    "visit_id": "12345",
+    "time_zone": "New York",
+    "utc_date_time_received": "2024-09-09 20:51:27",
+    "utc_offset": "-4",
+    "scan_data": {
+      "classification": "Two Containers",
+      "confidence": 12,
+      "truck": {
+        "license_plate": {
+          "value": "TNEH9",
+          "confidence": 12
+        },
+        "rfid": {
+          "value": "UNGJ"
+        }
+      },
+      "equipment": {
+        "type": "container",
+        "value": "44BVVQ",
+        "confidence": 12,
+        "equipment_attached": [
+          {
+            "sequence": 0,
+            "value": "UMXU637042",
+            "equipment_type": "container",
+            "confidence": 12,
+            "properties": [
+              {
+                "type": "seal_presence",
+                "value": true,
+                "confidence": 12
+              },
+              {
+                "type": "iso_code",
+                "value": "",
+                "confidence": 12
+              }
+            ]
+          },
+          {
+            "sequence": 1,
+            "value": "UMXU637042",
+            "equipment_type": "container",
+            "confidence": 12,
+            "properties": [
+              {
+                "type": "seal_presence",
+                "value": true,
+                "confidence": 12
+              },
+              {
+                "type": "iso_code",
+                "value": "",
+                "confidence": 12
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "portal_id": "IN-GATE-PORTAL-106"
+}

@@ -1,0 +1,30 @@
+package Edit_Lane;
+import org.testng.annotations.BeforeTest;
+import org.testng.annotations.Test;
+import ProjectSpecificBase.WebBase;
+import pages.Edit_Lane;
+
+
+
+
+
+public class TS_MS_27 extends WebBase{
+	@BeforeTest
+	public void setValues() {
+ 
+		testName = "TS_MS_27";
+		testDescription = "Verify the user is able to verify the functionality in the Lanename fields.";
+		category = "Test";
+		testAuthor = "Uday";
+	}
+	
+ 
+	@Test
+	public void tS_MS_27() throws Exception {
+		Edit_Lane a = new Edit_Lane(driver, node);
+		a.login_as_local();   
+		a.EditNavigation();    
+		a.VerifyFunctionalitiesInFields("LaneNameField", 200);                             
+	}                                                                                                                                                                  
+
+}

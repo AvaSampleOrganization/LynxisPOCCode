@@ -1,0 +1,14 @@
+{
+	"device_uuid": "16f66607-408f-419d-82ef-be2af7a4cd3f",
+	 "io_type": "DEVICE_IO",
+	 "lane_uuid": "0e87b11a-5b60-4c37-865e-94d4850fcb64",
+	 "area_uuid": "f26d48dd-5180-4472-916d-98921970d6c7",
+	 "io_port": "8080",
+	 "status": true,
+	 "topic": "IO_INPUT_TRUCK_EXIT",
+	 "data": {
+	 "port": "2025",
+	 "state": "true"
+	 },
+	 "portal_id": ""
+}

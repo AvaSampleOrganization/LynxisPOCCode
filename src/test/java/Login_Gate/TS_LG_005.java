@@ -1,0 +1,28 @@
+package Login_Gate;
+
+import org.testng.annotations.BeforeTest;
+import org.testng.annotations.Test;
+
+import ProjectSpecificBase.WebBase;
+import pages.Login_Gate;
+
+public class TS_LG_005 extends WebBase{
+	@BeforeTest
+	public void setValues() {
+ 
+		testName = "TS_LG_005";
+		testDescription = "Verify whether the user can able to navigate to the LDAP login page on clicking 'Sign in with LDAP'";
+		category = "test";
+		testAuthor = "Uday";
+	}
+ 
+	@Test
+	public void tS_LG_005() throws Exception {
+		Login_Gate a = new Login_Gate(driver, node);
+		a.launch_webbrowser1();
+		a.verify_LDAP_Navigation();
+		
+		
+	}
+
+}

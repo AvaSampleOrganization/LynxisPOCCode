@@ -1,0 +1,51 @@
+{
+	"data": {
+		"event_id": "8ff2d72c09ea7701",
+		"portal_id": "HIALEAHPORTALIN01",
+		"portal_version": "4.9.6.4",
+		"visit_mission_id": "12345",
+		"visit_id": "12345",
+		"time_zone": "New York",
+		"utc_date_time_received": "2024-09-09 20:51:27Z",
+		"utc_offset": "-4",
+		"scan_data": {
+			"classification": "One Container",
+			"confidence": 0.05,
+			"truck": {
+				"license_plate": {
+					"value": "NY-72-BF9131",
+					"confidence": 0.05
+				},
+				"rfid": {
+					"value": "44BVVQ"
+				}
+			},
+			"equipment": {
+				"type": "chassis",
+				"value": "44BVVQ",
+				"confidence": 0.05,
+				"equipment_attached": [
+					{
+						"sequence": 0,
+						"value": "EMHU    249098",
+						"equipment_type": "container",
+						"confidence": 0.05,
+						"properties": [
+							{
+								"type": "seal_presence",
+								"value": true,
+								"confidence": 0.985598
+							},
+							{
+								"type": "isoCode",
+								"value": "",
+								"confidence": 0.985598
+							}
+						]
+					}
+				]
+			}
+		}
+	},
+	"portal_id": "WYLTXPORTALIN01"
+}

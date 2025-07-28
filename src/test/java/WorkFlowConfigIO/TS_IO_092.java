@@ -1,0 +1,30 @@
+package WorkFlowConfigIO;
+
+import org.testng.annotations.BeforeTest;
+import org.testng.annotations.Test;
+import ProjectSpecificBase.WebBase;
+import pages.WorkflowConfigConnector;
+import pages.WorkflowConfigIO;
+
+
+public class TS_IO_092  extends WebBase {
+
+	@BeforeTest
+	public void setValues() {
+		
+		testName = "TS_IO_092";
+		testDescription = "Verify whether Initially all the Column option will be checked.";
+		category = "Smoke_test";
+		testAuthor = "Lathika";
+	}	
+
+	@Test
+	public void Test() throws Exception {
+		WorkflowConfigIO o= new WorkflowConfigIO(driver, node);
+		o.launch_Wobrowser();
+		o.VerifyUserLogin("Adam21", "Sample123");
+		Thread.sleep(3000);
+		o.isReorderCheckboxVerified();
+		
+	}
+}
