@@ -7,7 +7,12 @@ trigger:
       - main
 
 variables:
-  testSuite: 'DemoLoginTest.xml'
+  testSuite: 'testng1.xml'
+
+# pool:
+#   name: 'LynxisPOCAgent'
+#   demands:
+#     - agent.name -equals LynxisAgent
 
 pool:
   vmImage: 'ubuntu-latest'
