@@ -10,10 +10,7 @@ variables:
 jobs:
 - deployment: TestExecution
   displayName: 'Run Tests on Deployment Group'
-  environment: 
-    name: 'LynxisPOCAgent'  # Your deployment group/environment name
-    resourceType: VirtualMachine
-    tags: 'LynxisAgent'     # Tag to target your specific agent
+  environment: 'LynxisPOCAgent'  # Just the environment name, no resource filtering
   strategy:
     runOnce:
       deploy:
