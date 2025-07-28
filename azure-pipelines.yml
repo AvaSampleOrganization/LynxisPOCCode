@@ -1,90 +1,73 @@
-# Simple Azure DevOps Pipeline for Java Selenium TestNG
-# Runs DemoLoginTest.xml TestNG suite
-
+# Azure DevOps Pipeline using Deployment Group
 trigger:
   branches:
     include:
       - main
 
 variables:
-  testSuite: 'testng1.xml'
+  testSuite: 'DemoLoginTest.xml'
 
-# pool:
-#   name: 'LynxisPOCAgent'
-#   demands:
-#     - agent.name -equals LynxisAgent
+jobs:
+- deployment: TestExecution
+  displayName: 'Run Tests on Deployment Group'
+  environment: 
+    name: 'LynxisPOCAgent'  # Your deployment group/environment name
+    resourceType: VirtualMachine
+    tags: 'LynxisAgent'     # Tag to target your specific agent
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        # Setup Java 11
+        - task: JavaToolInstaller@0
+          inputs:
+            versionSpec: '11'
+            jdkArchitectureOption: 'x64'
+            jdkSourceOption: 'PreInstalled'
+          displayName: 'Setup Java 11'
 
-pool:
-  vmImage: 'ubuntu-latest'
+        # Create reports directory
+        - script: |
+            mkdir -p reports
+          displayName: 'Create reports directory'
 
-steps:
-# Setup Java 11
-- task: JavaToolInstaller@0
-  inputs:
-    versionSpec: '11'
-    jdkArchitectureOption: 'x64'
-    jdkSourceOption: 'PreInstalled'
-  displayName: 'Setup Java 11'
+        # Run tests
+        - task: Maven@3
+          inputs:
+            mavenPomFile: 'pom.xml'
+            goals: 'test'
+            options: '-Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports'
+            javaHomeOption: 'JDKVersion'
+            jdkVersionOption: '11'
+          displayName: 'Run $(testSuite) Tests'
 
-# Install Chrome
-- script: |
-    sudo apt-get update
-    sudo apt-get install -y google-chrome-stable
-    
-    # Install ChromeDriver
-    CHROME_VERSION=$(google-chrome --version | cut -d ' ' -f3 | cut -d '.' -f1)
-    CHROMEDRIVER_VERSION=$(curl -s "https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_${CHROME_VERSION}")
-    wget -O /tmp/chromedriver.zip "https://storage.googleapis.com/chrome-for-testing-public/${CHROMEDRIVER_VERSION}/linux64/chromedriver-linux64.zip"
-    sudo unzip /tmp/chromedriver.zip -d /tmp/
-    sudo mv /tmp/chromedriver-linux64/chromedriver /usr/local/bin/
-    sudo chmod +x /usr/local/bin/chromedriver
-  displayName: 'Install Chrome & ChromeDriver'
+        # Copy test reports to reports folder
+        - script: |
+            # Copy surefire reports
+            cp -r target/surefire-reports/* reports/ 2>/dev/null || true
+            
+            # Copy ExtentReports if they exist
+            find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || true
+            
+            echo "Reports copied to reports folder:"
+            ls -la reports/
+          displayName: 'Copy reports to reports folder'
+          condition: always()
 
-# Create reports directory
-- script: |
-    mkdir -p reports
-  displayName: 'Create reports directory'
+        # Publish results
+        - task: PublishTestResults@2
+          inputs:
+            testResultsFormat: 'JUnit'
+            testResultsFiles: '**/TEST-*.xml'
+            testRunTitle: 'TestNG Results'
+          displayName: 'Publish Test Results'
+          condition: always()
 
-# Run tests
-- task: Maven@3
-  inputs:
-    mavenPomFile: 'pom.xml'
-    goals: 'test'
-    options: '-Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports'
-    javaHomeOption: 'JDKVersion'
-    jdkVersionOption: '11'
-  displayName: 'Run $(testSuite) Tests'
-
-# Copy test reports to reports folder
-- script: |
-    # Copy surefire reports
-    cp -r target/surefire-reports/* reports/ 2>/dev/null || true
-    
-    # Copy ExtentReports if they exist
-    find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || true
-    
-    # Copy any other test reports
-    find . -path "./target/*" -name "*.html" -o -name "*.json" | grep -i report | xargs -I {} cp {} reports/ 2>/dev/null || true
-    
-    echo "Reports copied to reports folder:"
-    ls -la reports/
-  displayName: 'Copy reports to reports folder'
-  condition: always()
-
-# Publish results
-- task: PublishTestResults@2
-  inputs:
-    testResultsFormat: 'JUnit'
-    testResultsFiles: '**/TEST-*.xml'
-    testRunTitle: 'TestNG Results'
-  displayName: 'Publish Test Results'
-  condition: always()
-
-# Publish reports folder as artifact
-- task: PublishBuildArtifacts@1
-  inputs:
-    pathToPublish: 'reports'
-    artifactName: 'TestReports'
-    publishLocation: 'Container'
-  displayName: 'Publish Reports Folder'
-  condition: always()
+        # Publish reports folder as artifact
+        - task: PublishBuildArtifacts@1
+          inputs:
+            pathToPublish: 'reports'
+            artifactName: 'TestReports'
+            publishLocation: 'Container'
+          displayName: 'Publish Reports Folder'
+          condition: always()
