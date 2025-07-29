@@ -345,8 +345,8 @@ jobs:
         echo "Maven version: $(mvn -version)"
         echo ""
 
-        echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true"
-        mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true 2>&1 | tee maven_output.log
+        echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
+        mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
 
         MAVEN_EXIT_CODE=$?
         echo ""
@@ -473,6 +473,3 @@ jobs:
         echo "=================================="
       displayName: 'Execution Summary'
       condition: always()
-
-
-
