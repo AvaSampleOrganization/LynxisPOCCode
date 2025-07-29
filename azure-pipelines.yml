@@ -5,7 +5,7 @@ trigger:
       - main
 
 variables:
-  testSuite: 'DemoLoginTest.xml'
+  testSuite: 'testng1.xml'
 
 jobs:
 - deployment: TestExecution
