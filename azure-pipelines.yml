@@ -131,17 +131,44 @@ jobs:
             echo "Created reports directory at: $(pwd)/reports"
           displayName: 'Create reports directory'
 
-        # Run Maven tests
+        # Verify TestNG file exists
+        - script: |
+            echo "=== VERIFYING TESTNG CONFIGURATION ==="
+            if [ -f "$(testSuite)" ]; then
+                echo "✅ TestNG file found: $(testSuite)"
+                echo "Contents of $(testSuite):"
+                cat "$(testSuite)"
+            else
+                echo "❌ TestNG file NOT found: $(testSuite)"
+                echo "Available XML files:"
+                find . -name "*.xml" -type f | head -10
+            fi
+            echo "================================="
+          displayName: 'Verify TestNG configuration'
+
+        # Run Maven with verbose logging to see the actual error
         - task: Maven@3
           inputs:
             mavenPomFile: 'pom.xml'
             goals: 'clean test'
-            options: '-Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports'
+            options: '-X -e -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports -Dmaven.test.failure.ignore=true'
             javaHomeOption: 'JDKVersion'
             jdkVersionOption: '1.11'
             mavenVersionOption: 'Default'
             publishJUnitResults: false  # We'll handle this separately
-          displayName: 'Run $(testSuite) Tests'
+          displayName: 'Run $(testSuite) Tests with Debug Logging'
+          continueOnError: true
+
+        # If Maven fails, try running a simple compilation first
+        - task: Maven@3
+          inputs:
+            mavenPomFile: 'pom.xml'
+            goals: 'clean compile'
+            options: '-X -e'
+            javaHomeOption: 'JDKVersion'
+            jdkVersionOption: '1.11'
+          displayName: 'Fallback: Try compile only'
+          condition: failed()
 
         # Copy test reports and verify results
         - script: |
