@@ -3,7 +3,7 @@
 <suite name="Suite">
   <test thread-count="1" name="Test">
     <classes>  
-      <class name="LynxisDemo.TS_DemoLogin_001.java"/>
+      <class name="LynxisDemo.TS_DemoLogin_001"/>
     </classes>
   </test> <!-- Test -->
 </suite> <!-- Suite -->
