@@ -1,3 +1,75 @@
+# # Azure DevOps Pipeline using Deployment Group
+# trigger:
+#   branches:
+#     include:
+#       - main
+
+# variables:
+#   testSuite: 'testng1.xml'
+
+# jobs:
+# - deployment: TestExecution
+#   displayName: 'Run Tests on Deployment Group'
+#   environment: 'LynxisPOCAgent'  # Just the environment name, no resource filtering
+#   strategy:
+#     runOnce:
+#       deploy:
+#         steps:
+#         # Setup Java 11
+#         - task: JavaToolInstaller@0
+#           inputs:
+#             versionSpec: '11'
+#             jdkArchitectureOption: 'x64'
+#             jdkSourceOption: 'PreInstalled'
+#           displayName: 'Setup Java 11'
+
+#         # Create reports directory
+#         - script: |
+#             mkdir -p reports
+#           displayName: 'Create reports directory'
+
+#         # Run tests
+#         - task: Maven@3
+#           inputs:
+#             mavenPomFile: 'pom.xml'
+#             goals: 'test'
+#             options: '-Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports'
+#             javaHomeOption: 'JDKVersion'
+#             jdkVersionOption: '11'
+#           displayName: 'Run $(testSuite) Tests'
+
+#         # Copy test reports to reports folder
+#         - script: |
+#             # Copy surefire reports
+#             cp -r target/surefire-reports/* reports/ 2>/dev/null || true
+            
+#             # Copy ExtentReports if they exist
+#             find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || true
+            
+#             echo "Reports copied to reports folder:"
+#             ls -la reports/
+#           displayName: 'Copy reports to reports folder'
+#           condition: always()
+
+#         # Publish results
+#         - task: PublishTestResults@2
+#           inputs:
+#             testResultsFormat: 'JUnit'
+#             testResultsFiles: '**/TEST-*.xml'
+#             testRunTitle: 'TestNG Results'
+#           displayName: 'Publish Test Results'
+#           condition: always()
+
+#         # Publish reports folder as artifact
+#         - task: PublishBuildArtifacts@1
+#           inputs:
+#             pathToPublish: 'reports'
+#             artifactName: 'TestReports'
+#             publishLocation: 'Container'
+#           displayName: 'Publish Reports Folder'
+#           condition: always()
+
+
 # Azure DevOps Pipeline using Deployment Group
 trigger:
   branches:
@@ -10,11 +82,32 @@ variables:
 jobs:
 - deployment: TestExecution
   displayName: 'Run Tests on Deployment Group'
-  environment: 'LynxisPOCAgent'  # Just the environment name, no resource filtering
+  environment: 'LynxisPOCAgent'
   strategy:
     runOnce:
       deploy:
         steps:
+        # CRITICAL FIX: Checkout source code (deployment jobs don't do this automatically)
+        - checkout: self
+          displayName: 'Checkout source code'
+        
+        # Verify file structure and working directory
+        - script: |
+            echo "=== DEBUGGING FILE STRUCTURE ==="
+            echo "Current working directory: $(pwd)"
+            echo "System.DefaultWorkingDirectory: $(System.DefaultWorkingDirectory)"
+            echo ""
+            echo "Directory contents:"
+            ls -la
+            echo ""
+            echo "Searching for pom.xml files:"
+            find . -name "pom.xml" -type f 2>/dev/null || echo "No pom.xml found"
+            echo ""
+            echo "Searching for testng xml files:"
+            find . -name "*.xml" -type f | grep -i testng 2>/dev/null || echo "No testng xml files found"
+            echo "================================="
+          displayName: 'Debug: Verify file structure'
+
         # Setup Java 11
         - task: JavaToolInstaller@0
           inputs:
@@ -23,48 +116,94 @@ jobs:
             jdkSourceOption: 'PreInstalled'
           displayName: 'Setup Java 11'
 
+        # Verify Java installation
+        - script: |
+            echo "Java version:"
+            java -version
+            echo "JAVA_HOME: $JAVA_HOME"
+            echo "Maven version:"
+            mvn -version 2>/dev/null || echo "Maven not found in PATH"
+          displayName: 'Verify Java and Maven'
+
         # Create reports directory
         - script: |
             mkdir -p reports
+            echo "Created reports directory at: $(pwd)/reports"
           displayName: 'Create reports directory'
 
-        # Run tests
+        # Run Maven tests
         - task: Maven@3
           inputs:
             mavenPomFile: 'pom.xml'
-            goals: 'test'
+            goals: 'clean test'
             options: '-Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports'
             javaHomeOption: 'JDKVersion'
-            jdkVersionOption: '11'
+            jdkVersionOption: '1.11'
+            mavenVersionOption: 'Default'
+            publishJUnitResults: false  # We'll handle this separately
           displayName: 'Run $(testSuite) Tests'
 
-        # Copy test reports to reports folder
+        # Copy test reports and verify results
         - script: |
-            # Copy surefire reports
-            cp -r target/surefire-reports/* reports/ 2>/dev/null || true
+            echo "=== COPYING TEST REPORTS ==="
             
-            # Copy ExtentReports if they exist
-            find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || true
+            # Check if target directory exists
+            if [ -d "target" ]; then
+                echo "Target directory found"
+                ls -la target/
+                
+                # Copy surefire reports if they exist
+                if [ -d "target/surefire-reports" ]; then
+                    echo "Copying surefire reports..."
+                    cp -r target/surefire-reports/* reports/ 2>/dev/null || echo "No surefire reports to copy"
+                else
+                    echo "No surefire-reports directory found"
+                fi
+                
+                # Copy any HTML reports (ExtentReports, etc.)
+                echo "Looking for HTML reports..."
+                find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || echo "No HTML reports found"
+                
+                # Copy any other test artifacts
+                find target -name "*.xml" -path "*/surefire-reports/*" -exec cp {} reports/ \; 2>/dev/null || true
+            else
+                echo "Target directory not found - tests may not have run"
+            fi
             
-            echo "Reports copied to reports folder:"
-            ls -la reports/
-          displayName: 'Copy reports to reports folder'
+            echo ""
+            echo "Final reports directory contents:"
+            ls -la reports/ || echo "Reports directory is empty"
+            echo "=============================="
+          displayName: 'Copy and verify test reports'
           condition: always()
 
-        # Publish results
+        # Publish JUnit test results
         - task: PublishTestResults@2
           inputs:
             testResultsFormat: 'JUnit'
             testResultsFiles: '**/TEST-*.xml'
-            testRunTitle: 'TestNG Results'
+            searchFolder: '$(System.DefaultWorkingDirectory)'
+            testRunTitle: 'TestNG Test Results - $(testSuite)'
+            failTaskOnFailedTests: false
           displayName: 'Publish Test Results'
           condition: always()
 
-        # Publish reports folder as artifact
+        # Publish test reports as build artifacts
         - task: PublishBuildArtifacts@1
           inputs:
             pathToPublish: 'reports'
-            artifactName: 'TestReports'
+            artifactName: 'TestReports-$(testSuite)'
             publishLocation: 'Container'
-          displayName: 'Publish Reports Folder'
+          displayName: 'Publish Test Reports Artifact'
+          condition: always()
+
+        # Final summary
+        - script: |
+            echo "=== PIPELINE EXECUTION SUMMARY ==="
+            echo "Test suite executed: $(testSuite)"
+            echo "Reports published to artifact: TestReports-$(testSuite)"
+            echo "Working directory was: $(pwd)"
+            echo "Timestamp: $(date)"
+            echo "=================================="
+          displayName: 'Execution Summary'
           condition: always()
