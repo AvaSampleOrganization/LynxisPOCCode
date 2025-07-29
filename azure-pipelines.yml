@@ -109,13 +109,6 @@ jobs:
         echo "================================="
       displayName: 'Debug: Verify file structure'
 
-    - task: JavaToolInstaller@0
-      inputs:
-        versionSpec: '11'
-        jdkArchitectureOption: 'x64'
-        jdkSourceOption: 'PreInstalled'
-      displayName: 'Setup Java 11'
-
     - script: |
         echo "Java version:"
         java -version
@@ -276,6 +269,7 @@ jobs:
         echo "=================================="
       displayName: 'Execution Summary'
       condition: always()
+
 
 
 
