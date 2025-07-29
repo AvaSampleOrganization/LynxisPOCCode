@@ -78,7 +78,7 @@ trigger:
       - main
 
 variables:
-  testSuite: 'testng.xml'
+  testSuite: 'testng1.xml'
 
 jobs:
 - deployment: TestExecution
