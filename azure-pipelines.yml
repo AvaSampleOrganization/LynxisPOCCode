@@ -146,29 +146,87 @@ jobs:
             echo "================================="
           displayName: 'Verify TestNG configuration'
 
-        # Run Maven with verbose logging to see the actual error
-        - task: Maven@3
-          inputs:
-            mavenPomFile: 'pom.xml'
-            goals: 'clean test'
-            options: '-X -e -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -Dreports.dir=$(System.DefaultWorkingDirectory)/reports -Dmaven.test.failure.ignore=true'
-            javaHomeOption: 'JDKVersion'
-            jdkVersionOption: '1.11'
-            mavenVersionOption: 'Default'
-            publishJUnitResults: false  # We'll handle this separately
-          displayName: 'Run $(testSuite) Tests with Debug Logging'
+        # Try running Maven with script task to capture full output
+        - script: |
+            echo "=== RUNNING MAVEN WITH FULL ERROR CAPTURE ==="
+            export JAVA_HOME=$(dirname $(dirname $(readlink -f $(which javac))))
+            echo "JAVA_HOME: $JAVA_HOME"
+            echo "Java version: $(java -version 2>&1)"
+            echo "Maven version: $(mvn -version)"
+            echo ""
+            
+            # Run Maven with full debug output and capture all streams
+            echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true"
+            mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true 2>&1 | tee maven_output.log
+            
+            MAVEN_EXIT_CODE=$?
+            echo ""
+            echo "Maven exit code: $MAVEN_EXIT_CODE"
+            
+            if [ $MAVEN_EXIT_CODE -ne 0 ]; then
+                echo "=== MAVEN FAILED - SHOWING LAST 100 LINES ==="
+                tail -100 maven_output.log
+                echo ""
+                echo "=== SEARCHING FOR SPECIFIC ERROR PATTERNS ==="
+                grep -i "error\|exception\|failed" maven_output.log | tail -20 || echo "No specific error pattern found"
+            fi
+            
+            exit $MAVEN_EXIT_CODE
+          displayName: 'Run Maven with Full Error Capture'
           continueOnError: true
 
-        # If Maven fails, try running a simple compilation first
-        - task: Maven@3
-          inputs:
-            mavenPomFile: 'pom.xml'
-            goals: 'clean compile'
-            options: '-X -e'
-            javaHomeOption: 'JDKVersion'
-            jdkVersionOption: '1.11'
-          displayName: 'Fallback: Try compile only'
-          condition: failed()
+        # Check pom.xml for common issues
+        - script: |
+            echo "=== ANALYZING POM.XML ==="
+            if [ -f "pom.xml" ]; then
+                echo "POM.xml exists. Checking for common issues..."
+                echo ""
+                echo "Maven Surefire Plugin configuration:"
+                grep -A 10 -B 5 "maven-surefire-plugin" pom.xml || echo "No surefire plugin found in pom.xml"
+                echo ""
+                echo "TestNG dependency:"
+                grep -A 5 -B 5 "testng" pom.xml || echo "No TestNG dependency found in pom.xml"
+                echo ""
+                echo "Java version configuration:"
+                grep -A 5 -B 5 "maven.compiler" pom.xml || echo "No compiler configuration found"
+            else
+                echo "❌ pom.xml not found!"
+            fi
+          displayName: 'Analyze POM.xml'
+          condition: always()
+
+        # Check project structure
+        - script: |
+            echo "=== PROJECT STRUCTURE ANALYSIS ==="
+            echo "Source directories:"
+            find . -type d -name "src" -exec ls -la {} \; 2>/dev/null || echo "No src directories found"
+            echo ""
+            echo "Java files:"
+            find . -name "*.java" | head -10 || echo "No Java files found"
+            echo ""
+            echo "Test files:"
+            find . -path "*/test/*" -name "*.java" | head -10 || echo "No test Java files found"
+            echo ""
+            echo "XML files:"
+            find . -name "*.xml" | head -10 || echo "No XML files found"
+          displayName: 'Analyze Project Structure'
+          condition: always()
+
+        # Simple compilation test
+        - script: |
+            echo "=== TESTING BASIC COMPILATION ==="
+            mvn clean compile -e 2>&1 | tee compile_output.log
+            COMPILE_EXIT_CODE=$?
+            echo "Compile exit code: $COMPILE_EXIT_CODE"
+            
+            if [ $COMPILE_EXIT_CODE -ne 0 ]; then
+                echo "=== COMPILATION FAILED ==="
+                tail -50 compile_output.log
+            else
+                echo "✅ Compilation successful"
+            fi
+          displayName: 'Test Basic Compilation'
+          condition: always()
 
         # Copy test reports and verify results
         - script: |
