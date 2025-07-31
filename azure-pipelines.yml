@@ -522,14 +522,9 @@ jobs:
     - script: |
         # Create reports directory for ExtentReports (required by your Web_Html_Reporter.java)
         mkdir -p reports
+        mkdir -p reports-final
         echo "Created reports directory at: $(pwd)/reports"
-        
-        # Also create directories that your tests might need
-        mkdir -p testcomponents/web
-        mkdir -p testcomponents
-        
-        echo "Directory structure created for ExtentReports"
-        ls -la reports/ || echo "Reports directory created but empty"
+        echo "Created final collection directory at: $(pwd)/reports-final"
       displayName: 'Create reports directory for ExtentReports'
 
     - script: |
@@ -554,7 +549,6 @@ jobs:
         echo "Maven version: $(mvn -version)"
         echo ""
 
-        # Fixed: Added browser=chrome parameter to override Edge issue
         echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
         mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
 
@@ -575,206 +569,84 @@ jobs:
       continueOnError: true
 
     - script: |
-        echo "=== ANALYZING POM.XML ==="
-        if [ -f "pom.xml" ]; then
-            echo "POM.xml exists. Checking for common issues..."
-            echo ""
-            echo "Maven Surefire Plugin configuration:"
-            grep -A 10 -B 5 "maven-surefire-plugin" pom.xml || echo "No surefire plugin found in pom.xml"
-            echo ""
-            echo "TestNG dependency:"
-            grep -A 5 -B 5 "testng" pom.xml || echo "No TestNG dependency found in pom.xml"
-            echo ""
-            echo "Java version configuration:"
-            grep -A 5 -B 5 "maven.compiler" pom.xml || echo "No compiler configuration found"
-        else
-            echo "❌ pom.xml not found!"
-        fi
-      displayName: 'Analyze POM.xml'
-      condition: always()
-
-    - script: |
-        echo "=== PROJECT STRUCTURE ANALYSIS ==="
-        echo "Source directories:"
-        find . -type d -name "src" -exec ls -la {} \; 2>/dev/null || echo "No src directories found"
-        echo ""
-        echo "Java files:"
-        find . -name "*.java" | head -10 || echo "No Java files found"
-        echo ""
-        echo "Test files:"
-        find . -path "*/test/*" -name "*.java" | head -10 || echo "No test Java files found"
-        echo ""
-        echo "XML files:"
-        find . -name "*.xml" | head -10 || echo "No XML files found"
-      displayName: 'Analyze Project Structure'
-      condition: always()
-
-    - script: |
-        echo "=== TESTING BASIC COMPILATION ==="
-        mvn clean compile -e 2>&1 | tee compile_output.log
-        COMPILE_EXIT_CODE=$?
-        echo "Compile exit code: $COMPILE_EXIT_CODE"
-
-        if [ $COMPILE_EXIT_CODE -ne 0 ]; then
-            echo "=== COMPILATION FAILED ==="
-            tail -50 compile_output.log
-        else
-            echo "✅ Compilation successful"
-        fi
-      displayName: 'Test Basic Compilation'
-      condition: always()
-
-    - script: |
-        echo "=== COLLECTING YOUR EXTENTREPORTS STRUCTURE ==="
-
-        # Create organized collection structure
-        mkdir -p reports-collection/extent-html
-        mkdir -p reports-collection/screenshots
-        mkdir -p reports-collection/xml-reports
-
-        # Create reports directory if it doesn't exist (for your ExtentReports)
-        if [ ! -d "reports" ]; then
-            echo "Reports directory not found - creating it..."
-            mkdir -p reports
-            echo "✅ Created reports directory"
-        fi
+        echo "=== COLLECTING ONLY HTML REPORT AND SCREENSHOTS ==="
 
         # Your ExtentReports creates reports/[timestamp]/ directories
         if [ -d "reports" ]; then
             echo "Found reports directory"
             ls -la reports/
             
-            # Find all timestamped report directories
-            for report_dir in reports/*/; do
-                if [ -d "$report_dir" ]; then
-                    echo "Processing report directory: $report_dir"
-                    ls -la "$report_dir"
-                    
-                    # Copy the result.html file
-                    if [ -f "${report_dir}result.html" ]; then
-                        echo "✅ Found result.html in $report_dir"
-                        cp "${report_dir}result.html" reports-collection/extent-html/
-                        
-                        # Rename with timestamp for uniqueness if multiple runs
-                        timestamp=$(basename "$report_dir")
-                        cp "${report_dir}result.html" "reports-collection/extent-html/result_${timestamp}.html"
-                    else
-                        echo "❌ No result.html found in $report_dir"
-                    fi
-                    
-                    # Copy screenshots from images/ subdirectory
-                    if [ -d "${report_dir}images" ]; then
-                        echo "✅ Found images directory in $report_dir"
-                        ls -la "${report_dir}images/"
-                        
-                        # Copy all images preserving names
-                        cp "${report_dir}images/"* reports-collection/screenshots/ 2>/dev/null || echo "No images to copy"
-                        
-                        echo "Screenshot count in this directory: $(ls -1 "${report_dir}images/" 2>/dev/null | wc -l)"
-                    else
-                        echo "❌ No images directory found in $report_dir"
-                    fi
-                    
-                    # Copy any other files that might be useful
-                    find "$report_dir" -name "*.xml" -exec cp {} reports-collection/xml-reports/ \; 2>/dev/null || true
+            # Find the most recent timestamped report directory
+            latest_report_dir=$(find reports -maxdepth 1 -type d -name "20*" | sort | tail -1)
+            
+            if [ -n "$latest_report_dir" ] && [ -d "$latest_report_dir" ]; then
+                echo "Processing latest report directory: $latest_report_dir"
+                ls -la "$latest_report_dir"
+                
+                # Copy ONLY the result.html file
+                if [ -f "${latest_report_dir}/result.html" ]; then
+                    echo "✅ Found result.html - copying to reports-final/"
+                    cp "${latest_report_dir}/result.html" reports-final/
+                else
+                    echo "❌ No result.html found in $latest_report_dir"
                 fi
-            done
+                
+                # Copy ONLY the step screenshots from images/ subdirectory
+                if [ -d "${latest_report_dir}/images" ]; then
+                    echo "✅ Found images directory - copying screenshots"
+                    ls -la "${latest_report_dir}/images/"
+                    
+                    # Create images subdirectory to maintain relative paths for HTML
+                    mkdir -p reports-final/images
+                    cp "${latest_report_dir}/images/"* reports-final/images/ 2>/dev/null || echo "No images to copy"
+                    
+                    echo "Screenshots copied: $(ls -1 "${latest_report_dir}/images/" 2>/dev/null | wc -l)"
+                else
+                    echo "❌ No images directory found in $latest_report_dir"
+                fi
+            else
+                echo "❌ No timestamped report directories found"
+                echo "Available directories in reports/:"
+                ls -la reports/ || echo "Reports directory is empty"
+            fi
         else
             echo "❌ No reports directory found - ExtentReports may not have run"
         fi
 
-        # Also check standard locations for XML reports (TestNG/Surefire)
-        if [ -d "target/surefire-reports" ]; then
-            echo "Copying standard surefire XML reports..."
-            cp target/surefire-reports/*.xml reports-collection/xml-reports/ 2>/dev/null || echo "No XML reports to copy"
-        fi
-
-        if [ -d "test-output" ]; then
-            echo "Copying TestNG XML results..."
-            find test-output -name "*.xml" -exec cp {} reports-collection/xml-reports/ \; 2>/dev/null || echo "No TestNG XML found"
-        fi
-
         echo ""
-        echo "=== COLLECTION RESULTS ==="
-        echo "ExtentReports HTML files collected:"
-        ls -la reports-collection/extent-html/ 2>/dev/null || echo "No HTML reports collected"
+        echo "=== FINAL COLLECTION RESULTS ==="
+        echo "Files in reports-final/:"
+        find reports-final -type f -ls 2>/dev/null || echo "No files collected"
         echo ""
-        echo "Screenshots collected:"
-        ls -la reports-collection/screenshots/ 2>/dev/null || echo "No screenshots collected"
-        echo ""
-        echo "Total files collected:"
-        echo "- HTML reports: $(find reports-collection/extent-html -name "*.html" 2>/dev/null | wc -l)"
-        echo "- Screenshots: $(find reports-collection/screenshots -type f 2>/dev/null | wc -l)"
-        echo "- XML reports: $(find reports-collection/xml-reports -name "*.xml" 2>/dev/null | wc -l)"
-        
-        # Verify screenshot references in HTML
-        if [ -f "reports-collection/extent-html/result.html" ]; then
-            echo ""
-            echo "Checking HTML report for screenshot references..."
-            screenshot_refs=$(grep -c "images/" reports-collection/extent-html/result.html 2>/dev/null || echo "0")
-            echo "Screenshot references in HTML: $screenshot_refs"
-        fi
+        echo "HTML report: $(ls -la reports-final/result.html 2>/dev/null && echo "✅ Found" || echo "❌ Missing")"
+        echo "Screenshots: $(find reports-final/images -type f 2>/dev/null | wc -l) files"
         echo "================================="
-      displayName: 'Collect ExtentReports and Screenshots'
+      displayName: 'Collect Only HTML Report and Screenshots'
       condition: always()
 
-    # Publish TestNG XML results
-    - task: PublishTestResults@2
-      inputs:
-        testResultsFormat: 'TestNG'
-        testResultsFiles: |
-          **/testng-results.xml
-          **/reports-collection/xml-reports/*.xml
-          **/target/surefire-reports/*.xml
-        searchFolder: '$(System.DefaultWorkingDirectory)'
-        testRunTitle: 'TestNG Test Results - $(testSuite)'
-        failTaskOnFailedTests: false
-        publishRunAttachments: true
-      displayName: 'Publish TestNG Results'
-      condition: always()
-
-    # Publish complete reports collection
+    # Publish ONLY the ExtentReports HTML and screenshots (no XML files)
     - task: PublishBuildArtifacts@1
       inputs:
-        pathToPublish: 'reports-collection'
-        artifactName: 'CompleteTestReports-$(testSuite)'
+        pathToPublish: 'reports-final'
+        artifactName: 'TestReports-$(testSuite)'
         publishLocation: 'Container'
-      displayName: 'Publish Complete Test Reports'
-      condition: always()
-
-    # Publish just the HTML report for quick access
-    - task: PublishBuildArtifacts@1
-      inputs:
-        pathToPublish: 'reports-collection/extent-html'
-        artifactName: 'ExtentReports-HTML-$(testSuite)'
-        publishLocation: 'Container'
-      displayName: 'Publish ExtentReports HTML'
-      condition: always()
-
-    # Publish just screenshots for quick access
-    - task: PublishBuildArtifacts@1
-      inputs:
-        pathToPublish: 'reports-collection/screenshots'
-        artifactName: 'Screenshots-$(testSuite)'
-        publishLocation: 'Container'
-      displayName: 'Publish Screenshots Only'
+      displayName: 'Publish Test Reports (HTML + Screenshots Only)'
       condition: always()
 
     - script: |
         echo "=== PIPELINE EXECUTION SUMMARY ==="
         echo "Test suite executed: $(testSuite)"
-        echo "ExtentReports configuration:"
-        echo "- HTML file: reports/[timestamp]/result.html"
-        echo "- Screenshots: reports/[timestamp]/images/*.jpg"
+        echo ""
+        echo "Artifact published: TestReports-$(testSuite)"
+        echo "Contains:"
+        echo "- result.html (ExtentReports)"
+        echo "- images/ folder with step screenshots"
         echo ""
         echo "Files collected:"
-        echo "- HTML reports: $(find reports-collection/extent-html -name "*.html" 2>/dev/null | wc -l)"
-        echo "- Screenshots: $(find reports-collection/screenshots -type f 2>/dev/null | wc -l)"
+        echo "- HTML report: $(ls reports-final/result.html >/dev/null 2>&1 && echo "✅" || echo "❌")"
+        echo "- Screenshots: $(find reports-final/images -type f 2>/dev/null | wc -l)"
         echo ""
-        echo "Artifacts published:"
-        echo "1. CompleteTestReports-$(testSuite) - Everything"
-        echo "2. ExtentReports-HTML-$(testSuite) - Just HTML"
-        echo "3. Screenshots-$(testSuite) - Just screenshots"
+        echo "To view: Download 'TestReports-$(testSuite)' artifact and open result.html"
         echo "=================================="
       displayName: 'Execution Summary'
       condition: always()
