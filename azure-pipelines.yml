@@ -284,11 +284,11 @@ variables:
 
 jobs:
 - job: TestExecution
-  displayName: 'Run Tests on LynxisAutomationPOCagent'
+  displayName: 'Run Tests on LynxisAutomationPOCAgent'
   pool:
     name: Default
     demands:
-      - Agent.Name -equals LynxisAutomationPOCagent
+      - Agent.Name -equals LynxisAutomationPOCAgent
 
   steps:
     - checkout: self
