@@ -244,7 +244,7 @@
 
 #     - task: PublishTestResults@2
 #       inputs:
-#         testResultsFormat: 'JUnit'
+#         testResultsFormat: 'TestNG'
 #         testResultsFiles: '**/TEST-*.xml'
 #         searchFolder: '$(System.DefaultWorkingDirectory)'
 #         testRunTitle: 'TestNG Test Results - $(testSuite)'
@@ -274,6 +274,206 @@
 
 ##JPG##
 
+# trigger:
+#   branches:
+#     include:
+#       - main
+
+# variables:
+#   testSuite: 'testng1.xml'
+
+# jobs:
+# - job: TestExecution
+#   displayName: 'Run Tests on LynxisAutomationPOCAgent'
+#   pool:
+#     name: Default
+#     demands:
+#       - Agent.Name -equals LynxisAutomationPOCAgent
+
+#   steps:
+#     - checkout: self
+#       displayName: 'Checkout source code'
+
+#     - script: |
+#         echo "=== DEBUGGING FILE STRUCTURE ==="
+#         echo "Current working directory: $(pwd)"
+#         echo "System.DefaultWorkingDirectory: $(System.DefaultWorkingDirectory)"
+#         echo ""
+#         echo "Directory contents:"
+#         ls -la
+#         echo ""
+#         echo "Searching for pom.xml files:"
+#         find . -name "pom.xml" -type f 2>/dev/null || echo "No pom.xml found"
+#         echo ""
+#         echo "Searching for testng xml files:"
+#         find . -name "*.xml" -type f | grep -i testng 2>/dev/null || echo "No testng xml files found"
+#         echo "================================="
+#       displayName: 'Debug: Verify file structure'
+
+#     - script: |
+#         echo "Java version:"
+#         java -version
+#         echo "JAVA_HOME: $JAVA_HOME"
+#         echo "Maven version:"
+#         mvn -version 2>/dev/null || echo "Maven not found in PATH"
+#       displayName: 'Verify Java and Maven'
+
+#     - script: |
+#         mkdir -p reports
+#         echo "Created reports directory at: $(pwd)/reports"
+#       displayName: 'Create reports directory'
+
+#     - script: |
+#         echo "=== VERIFYING TESTNG CONFIGURATION ==="
+#         if [ -f "$(testSuite)" ]; then
+#             echo "✅ TestNG file found: $(testSuite)"
+#             echo "Contents of $(testSuite):"
+#             cat "$(testSuite)"
+#         else
+#             echo "❌ TestNG file NOT found: $(testSuite)"
+#             echo "Available XML files:"
+#             find . -name "*.xml" -type f | head -10
+#         fi
+#         echo "================================="
+#       displayName: 'Verify TestNG configuration'
+
+#     - script: |
+#         echo "=== RUNNING MAVEN WITH FULL ERROR CAPTURE ==="
+#         export JAVA_HOME=$(dirname $(dirname $(readlink -f $(which javac))))
+#         echo "JAVA_HOME: $JAVA_HOME"
+#         echo "Java version: $(java -version 2>&1)"
+#         echo "Maven version: $(mvn -version)"
+#         echo ""
+
+#         echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
+#         mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
+
+#         MAVEN_EXIT_CODE=$?
+#         echo ""
+#         echo "Maven exit code: $MAVEN_EXIT_CODE"
+
+#         if [ $MAVEN_EXIT_CODE -ne 0 ]; then
+#             echo "=== MAVEN FAILED - SHOWING LAST 100 LINES ==="
+#             tail -100 maven_output.log
+#             echo ""
+#             echo "=== SEARCHING FOR SPECIFIC ERROR PATTERNS ==="
+#             grep -i "error\|exception\|failed" maven_output.log | tail -20 || echo "No specific error pattern found"
+#         fi
+
+#         exit $MAVEN_EXIT_CODE
+#       displayName: 'Run Maven with Full Error Capture'
+#       continueOnError: true
+
+#     - script: |
+#         echo "=== ANALYZING POM.XML ==="
+#         if [ -f "pom.xml" ]; then
+#             echo "POM.xml exists. Checking for common issues..."
+#             echo ""
+#             echo "Maven Surefire Plugin configuration:"
+#             grep -A 10 -B 5 "maven-surefire-plugin" pom.xml || echo "No surefire plugin found in pom.xml"
+#             echo ""
+#             echo "TestNG dependency:"
+#             grep -A 5 -B 5 "testng" pom.xml || echo "No TestNG dependency found in pom.xml"
+#             echo ""
+#             echo "Java version configuration:"
+#             grep -A 5 -B 5 "maven.compiler" pom.xml || echo "No compiler configuration found"
+#         else
+#             echo "❌ pom.xml not found!"
+#         fi
+#       displayName: 'Analyze POM.xml'
+#       condition: always()
+
+#     - script: |
+#         echo "=== PROJECT STRUCTURE ANALYSIS ==="
+#         echo "Source directories:"
+#         find . -type d -name "src" -exec ls -la {} \; 2>/dev/null || echo "No src directories found"
+#         echo ""
+#         echo "Java files:"
+#         find . -name "*.java" | head -10 || echo "No Java files found"
+#         echo ""
+#         echo "Test files:"
+#         find . -path "*/test/*" -name "*.java" | head -10 || echo "No test Java files found"
+#         echo ""
+#         echo "XML files:"
+#         find . -name "*.xml" | head -10 || echo "No XML files found"
+#       displayName: 'Analyze Project Structure'
+#       condition: always()
+
+#     - script: |
+#         echo "=== TESTING BASIC COMPILATION ==="
+#         mvn clean compile -e 2>&1 | tee compile_output.log
+#         COMPILE_EXIT_CODE=$?
+#         echo "Compile exit code: $COMPILE_EXIT_CODE"
+
+#         if [ $COMPILE_EXIT_CODE -ne 0 ]; then
+#             echo "=== COMPILATION FAILED ==="
+#             tail -50 compile_output.log
+#         else
+#             echo "✅ Compilation successful"
+#         fi
+#       displayName: 'Test Basic Compilation'
+#       condition: always()
+
+#     - script: |
+#         echo "=== COPYING TEST REPORTS ==="
+
+#         if [ -d "target" ]; then
+#             echo "Target directory found"
+#             ls -la target/
+
+#             if [ -d "target/surefire-reports" ]; then
+#                 echo "Copying surefire reports..."
+#                 cp -r target/surefire-reports/* reports/ 2>/dev/null || echo "No surefire reports to copy"
+#             else
+#                 echo "No surefire-reports directory found"
+#             fi
+
+#             echo "Looking for HTML reports..."
+#             find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || echo "No HTML reports found"
+
+#             find target -name "*.xml" -path "*/surefire-reports/*" -exec cp {} reports/ \; 2>/dev/null || true
+
+#             echo "Looking for image files (PNG, JPG, SVG, GIF)..."
+#             find target -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.gif" -o -iname "*.svg" \) -exec cp {} reports/ \; 2>/dev/null || echo "No image files found"
+#         else
+#             echo "Target directory not found - tests may not have run"
+#         fi
+
+#         echo ""
+#         echo "Final reports directory contents:"
+#         ls -la reports/ || echo "Reports directory is empty"
+#         echo "=============================="
+#       displayName: 'Copy and verify test reports'
+#       condition: always()
+
+#     - task: PublishTestResults@2
+#       inputs:
+#         testResultsFormat: 'TestNG'
+#         testResultsFiles: '**/TEST-*.xml'
+#         searchFolder: '$(System.DefaultWorkingDirectory)'
+#         testRunTitle: 'TestNG Test Results - $(testSuite)'
+#         failTaskOnFailedTests: false
+#       displayName: 'Publish Test Results'
+#       condition: always()
+
+#     - task: PublishBuildArtifacts@1
+#       inputs:
+#         pathToPublish: 'reports'
+#         artifactName: 'TestReports-$(testSuite)'
+#         publishLocation: 'Container'
+#       displayName: 'Publish Test Reports Artifact'
+#       condition: always()
+
+#     - script: |
+#         echo "=== PIPELINE EXECUTION SUMMARY ==="
+#         echo "Test suite executed: $(testSuite)"
+#         echo "Reports published to artifact: TestReports-$(testSuite)"
+#         echo "Working directory was: $(pwd)"
+#         echo "Timestamp: $(date)"
+#         echo "=================================="
+#       displayName: 'Execution Summary'
+#       condition: always()
+
 trigger:
   branches:
     include:
@@ -292,6 +492,7 @@ jobs:
 
   steps:
     - checkout: self
+      clean: true
       displayName: 'Checkout source code'
 
     - script: |
@@ -319,9 +520,17 @@ jobs:
       displayName: 'Verify Java and Maven'
 
     - script: |
+        # Create reports directory for ExtentReports (required by your Web_Html_Reporter.java)
         mkdir -p reports
         echo "Created reports directory at: $(pwd)/reports"
-      displayName: 'Create reports directory'
+        
+        # Also create directories that your tests might need
+        mkdir -p testcomponents/web
+        mkdir -p testcomponents
+        
+        echo "Directory structure created for ExtentReports"
+        ls -la reports/ || echo "Reports directory created but empty"
+      displayName: 'Create reports directory for ExtentReports'
 
     - script: |
         echo "=== VERIFYING TESTNG CONFIGURATION ==="
@@ -345,8 +554,9 @@ jobs:
         echo "Maven version: $(mvn -version)"
         echo ""
 
-        echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
-        mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
+        # Fixed: Added browser=chrome parameter to override Edge issue
+        echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
+        mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
 
         MAVEN_EXIT_CODE=$?
         echo ""
@@ -415,61 +625,156 @@ jobs:
       condition: always()
 
     - script: |
-        echo "=== COPYING TEST REPORTS ==="
+        echo "=== COLLECTING YOUR EXTENTREPORTS STRUCTURE ==="
 
-        if [ -d "target" ]; then
-            echo "Target directory found"
-            ls -la target/
+        # Create organized collection structure
+        mkdir -p reports-collection/extent-html
+        mkdir -p reports-collection/screenshots
+        mkdir -p reports-collection/xml-reports
 
-            if [ -d "target/surefire-reports" ]; then
-                echo "Copying surefire reports..."
-                cp -r target/surefire-reports/* reports/ 2>/dev/null || echo "No surefire reports to copy"
-            else
-                echo "No surefire-reports directory found"
-            fi
+        # Create reports directory if it doesn't exist (for your ExtentReports)
+        if [ ! -d "reports" ]; then
+            echo "Reports directory not found - creating it..."
+            mkdir -p reports
+            echo "✅ Created reports directory"
+        fi
 
-            echo "Looking for HTML reports..."
-            find target -name "*.html" -exec cp {} reports/ \; 2>/dev/null || echo "No HTML reports found"
-
-            find target -name "*.xml" -path "*/surefire-reports/*" -exec cp {} reports/ \; 2>/dev/null || true
-
-            echo "Looking for image files (PNG, JPG, SVG, GIF)..."
-            find target -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.gif" -o -iname "*.svg" \) -exec cp {} reports/ \; 2>/dev/null || echo "No image files found"
+        # Your ExtentReports creates reports/[timestamp]/ directories
+        if [ -d "reports" ]; then
+            echo "Found reports directory"
+            ls -la reports/
+            
+            # Find all timestamped report directories
+            for report_dir in reports/*/; do
+                if [ -d "$report_dir" ]; then
+                    echo "Processing report directory: $report_dir"
+                    ls -la "$report_dir"
+                    
+                    # Copy the result.html file
+                    if [ -f "${report_dir}result.html" ]; then
+                        echo "✅ Found result.html in $report_dir"
+                        cp "${report_dir}result.html" reports-collection/extent-html/
+                        
+                        # Rename with timestamp for uniqueness if multiple runs
+                        timestamp=$(basename "$report_dir")
+                        cp "${report_dir}result.html" "reports-collection/extent-html/result_${timestamp}.html"
+                    else
+                        echo "❌ No result.html found in $report_dir"
+                    fi
+                    
+                    # Copy screenshots from images/ subdirectory
+                    if [ -d "${report_dir}images" ]; then
+                        echo "✅ Found images directory in $report_dir"
+                        ls -la "${report_dir}images/"
+                        
+                        # Copy all images preserving names
+                        cp "${report_dir}images/"* reports-collection/screenshots/ 2>/dev/null || echo "No images to copy"
+                        
+                        echo "Screenshot count in this directory: $(ls -1 "${report_dir}images/" 2>/dev/null | wc -l)"
+                    else
+                        echo "❌ No images directory found in $report_dir"
+                    fi
+                    
+                    # Copy any other files that might be useful
+                    find "$report_dir" -name "*.xml" -exec cp {} reports-collection/xml-reports/ \; 2>/dev/null || true
+                fi
+            done
         else
-            echo "Target directory not found - tests may not have run"
+            echo "❌ No reports directory found - ExtentReports may not have run"
+        fi
+
+        # Also check standard locations for XML reports (TestNG/Surefire)
+        if [ -d "target/surefire-reports" ]; then
+            echo "Copying standard surefire XML reports..."
+            cp target/surefire-reports/*.xml reports-collection/xml-reports/ 2>/dev/null || echo "No XML reports to copy"
+        fi
+
+        if [ -d "test-output" ]; then
+            echo "Copying TestNG XML results..."
+            find test-output -name "*.xml" -exec cp {} reports-collection/xml-reports/ \; 2>/dev/null || echo "No TestNG XML found"
         fi
 
         echo ""
-        echo "Final reports directory contents:"
-        ls -la reports/ || echo "Reports directory is empty"
-        echo "=============================="
-      displayName: 'Copy and verify test reports'
+        echo "=== COLLECTION RESULTS ==="
+        echo "ExtentReports HTML files collected:"
+        ls -la reports-collection/extent-html/ 2>/dev/null || echo "No HTML reports collected"
+        echo ""
+        echo "Screenshots collected:"
+        ls -la reports-collection/screenshots/ 2>/dev/null || echo "No screenshots collected"
+        echo ""
+        echo "Total files collected:"
+        echo "- HTML reports: $(find reports-collection/extent-html -name "*.html" 2>/dev/null | wc -l)"
+        echo "- Screenshots: $(find reports-collection/screenshots -type f 2>/dev/null | wc -l)"
+        echo "- XML reports: $(find reports-collection/xml-reports -name "*.xml" 2>/dev/null | wc -l)"
+        
+        # Verify screenshot references in HTML
+        if [ -f "reports-collection/extent-html/result.html" ]; then
+            echo ""
+            echo "Checking HTML report for screenshot references..."
+            screenshot_refs=$(grep -c "images/" reports-collection/extent-html/result.html 2>/dev/null || echo "0")
+            echo "Screenshot references in HTML: $screenshot_refs"
+        fi
+        echo "================================="
+      displayName: 'Collect ExtentReports and Screenshots'
       condition: always()
 
+    # Publish TestNG XML results
     - task: PublishTestResults@2
       inputs:
-        testResultsFormat: 'JUnit'
-        testResultsFiles: '**/TEST-*.xml'
+        testResultsFormat: 'TestNG'
+        testResultsFiles: |
+          **/testng-results.xml
+          **/reports-collection/xml-reports/*.xml
+          **/target/surefire-reports/*.xml
         searchFolder: '$(System.DefaultWorkingDirectory)'
         testRunTitle: 'TestNG Test Results - $(testSuite)'
         failTaskOnFailedTests: false
-      displayName: 'Publish Test Results'
+        publishRunAttachments: true
+      displayName: 'Publish TestNG Results'
       condition: always()
 
+    # Publish complete reports collection
     - task: PublishBuildArtifacts@1
       inputs:
-        pathToPublish: 'reports'
-        artifactName: 'TestReports-$(testSuite)'
+        pathToPublish: 'reports-collection'
+        artifactName: 'CompleteTestReports-$(testSuite)'
         publishLocation: 'Container'
-      displayName: 'Publish Test Reports Artifact'
+      displayName: 'Publish Complete Test Reports'
+      condition: always()
+
+    # Publish just the HTML report for quick access
+    - task: PublishBuildArtifacts@1
+      inputs:
+        pathToPublish: 'reports-collection/extent-html'
+        artifactName: 'ExtentReports-HTML-$(testSuite)'
+        publishLocation: 'Container'
+      displayName: 'Publish ExtentReports HTML'
+      condition: always()
+
+    # Publish just screenshots for quick access
+    - task: PublishBuildArtifacts@1
+      inputs:
+        pathToPublish: 'reports-collection/screenshots'
+        artifactName: 'Screenshots-$(testSuite)'
+        publishLocation: 'Container'
+      displayName: 'Publish Screenshots Only'
       condition: always()
 
     - script: |
         echo "=== PIPELINE EXECUTION SUMMARY ==="
         echo "Test suite executed: $(testSuite)"
-        echo "Reports published to artifact: TestReports-$(testSuite)"
-        echo "Working directory was: $(pwd)"
-        echo "Timestamp: $(date)"
+        echo "ExtentReports configuration:"
+        echo "- HTML file: reports/[timestamp]/result.html"
+        echo "- Screenshots: reports/[timestamp]/images/*.jpg"
+        echo ""
+        echo "Files collected:"
+        echo "- HTML reports: $(find reports-collection/extent-html -name "*.html" 2>/dev/null | wc -l)"
+        echo "- Screenshots: $(find reports-collection/screenshots -type f 2>/dev/null | wc -l)"
+        echo ""
+        echo "Artifacts published:"
+        echo "1. CompleteTestReports-$(testSuite) - Everything"
+        echo "2. ExtentReports-HTML-$(testSuite) - Just HTML"
+        echo "3. Screenshots-$(testSuite) - Just screenshots"
         echo "=================================="
       displayName: 'Execution Summary'
       condition: always()
