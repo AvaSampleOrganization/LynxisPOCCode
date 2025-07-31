@@ -496,172 +496,79 @@ jobs:
       displayName: 'Checkout source code'
 
     - script: |
-        echo "=== DEBUGGING FILE STRUCTURE ==="
-        echo "Current working directory: $(pwd)"
-        echo "System.DefaultWorkingDirectory: $(System.DefaultWorkingDirectory)"
-        echo ""
-        echo "Directory contents:"
-        ls -la
-        echo ""
-        echo "Searching for pom.xml files:"
-        find . -name "pom.xml" -type f 2>/dev/null || echo "No pom.xml found"
-        echo ""
-        echo "Searching for testng xml files:"
-        find . -name "*.xml" -type f | grep -i testng 2>/dev/null || echo "No testng xml files found"
-        echo "================================="
-      displayName: 'Debug: Verify file structure'
-
-    - script: |
-        echo "Java version:"
-        java -version
-        echo "JAVA_HOME: $JAVA_HOME"
-        echo "Maven version:"
-        mvn -version 2>/dev/null || echo "Maven not found in PATH"
-      displayName: 'Verify Java and Maven'
-
-    - script: |
         # Create reports directory for ExtentReports
         mkdir -p reports
         mkdir -p reports-final
-        echo "Created reports directory at: $(pwd)/reports"
-        echo "Created final collection directory at: $(pwd)/reports-final"
-      displayName: 'Create reports directory for ExtentReports'
+        echo "Created reports directories"
+      displayName: 'Create reports directory'
 
     - script: |
-        echo "=== VERIFYING TESTNG CONFIGURATION ==="
-        if [ -f "$(testSuite)" ]; then
-            echo "✅ TestNG file found: $(testSuite)"
-            echo "Contents of $(testSuite):"
-            cat "$(testSuite)"
-        else
-            echo "❌ TestNG file NOT found: $(testSuite)"
-            echo "Available XML files:"
-            find . -name "*.xml" -type f | head -10
-        fi
-        echo "================================="
-      displayName: 'Verify TestNG configuration'
-
-    # SNAPSHOT BEFORE TEST EXECUTION
-    - script: |
-        echo "=== BEFORE TEST EXECUTION - DIRECTORY SNAPSHOT ==="
-        echo "Current directory structure:"
-        find . -type d -name "*report*" 2>/dev/null || echo "No report directories yet"
-        echo ""
-        echo "Any existing image files:"
-        find . -name "*.jpg" -o -name "*.png" 2>/dev/null || echo "No image files yet"
-        echo ""
-        echo "Reports directory contents (should be empty):"
-        ls -la reports/ 2>/dev/null || echo "Reports directory empty or doesn't exist"
-        echo "================================="
-      displayName: 'BEFORE: Directory Snapshot'
-
-    - script: |
-        echo "=== RUNNING MAVEN WITH FULL ERROR CAPTURE ==="
+        echo "=== RUNNING MAVEN TESTS ==="
         export JAVA_HOME=$(dirname $(dirname $(readlink -f $(which javac))))
-        echo "JAVA_HOME: $JAVA_HOME"
-        echo "Java version: $(java -version 2>&1)"
-        echo "Maven version: $(mvn -version)"
-        echo ""
+        
+        # Run tests with browser=chrome and ignore test failures to collect reports
+        mvn clean test -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 -Dmaven.test.failure.ignore=true
 
-        echo "Running: mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000"
-        mvn clean test -e -X -Dsurefire.suiteXmlFiles=$(testSuite) -Dbrowser=chrome -Dheadless=true -DsiteUrl=http://192.168.4.177:4000 2>&1 | tee maven_output.log
-
-        MAVEN_EXIT_CODE=$?
-        echo ""
-        echo "Maven exit code: $MAVEN_EXIT_CODE"
-
-        if [ $MAVEN_EXIT_CODE -ne 0 ]; then
-            echo "=== MAVEN FAILED - SHOWING LAST 100 LINES ==="
-            tail -100 maven_output.log
-            echo ""
-            echo "=== SEARCHING FOR SPECIFIC ERROR PATTERNS ==="
-            grep -i "error\|exception\|failed" maven_output.log | tail -20 || echo "No specific error pattern found"
-        fi
-
-        exit $MAVEN_EXIT_CODE
-      displayName: 'Run Maven with Full Error Capture'
+        echo "Maven execution completed"
+      displayName: 'Run Maven Tests'
       continueOnError: true
 
-    # COMPREHENSIVE SEARCH AFTER TEST EXECUTION
     - script: |
-        echo "=== AFTER TEST EXECUTION - COMPREHENSIVE SEARCH ==="
-        
-        echo "1. REPORTS DIRECTORY STRUCTURE:"
-        if [ -d "reports" ]; then
-            echo "✅ Reports directory exists"
-            find reports -type f -ls 2>/dev/null || echo "Reports directory is empty"
-        else
-            echo "❌ Reports directory doesn't exist"
-        fi
-        
-        echo ""
-        echo "2. SEARCHING FOR ALL IMAGE FILES IN ENTIRE PROJECT:"
-        find . -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) -ls 2>/dev/null || echo "No image files found anywhere"
-        
-        echo ""
-        echo "3. SEARCHING FOR ALL HTML FILES:"
-        find . -name "*.html" -ls 2>/dev/null || echo "No HTML files found"
-        
-        echo ""
-        echo "4. SEARCHING FOR ANY DIRECTORY CONTAINING 'images':"
-        find . -type d -iname "*image*" -ls 2>/dev/null || echo "No image directories found"
-        
-        echo ""
-        echo "5. CHECKING MAVEN OUTPUT FOR SCREENSHOT MENTIONS:"
-        grep -i "screenshot\|image\|snap" maven_output.log || echo "No screenshot mentions in Maven output"
-        
-        echo ""
-        echo "6. CHECKING FOR EXTENTREPORTS MENTIONS IN LOGS:"
-        grep -i "extent\|report" maven_output.log | tail -10 || echo "No ExtentReports mentions in Maven output"
-        
-        echo ""
-        echo "7. LISTING ALL FILES CREATED IN LAST 10 MINUTES:"
-        find . -type f -newermt "10 minutes ago" -ls 2>/dev/null || echo "No recently created files found"
-        
-        echo "================================="
-      displayName: 'AFTER: Comprehensive Search Debug'
-      condition: always()
+        echo "=== COLLECTING EXTENTREPORTS AND SCREENSHOTS ==="
 
-    # COLLECT ONLY IF FOUND
-    - script: |
-        echo "=== COLLECTING FOUND FILES ==="
-
-        # Look for the HTML report
-        html_found=false
         if [ -d "reports" ]; then
-            for report_dir in reports/*/; do
-                if [ -f "${report_dir}result.html" ]; then
-                    echo "✅ Found result.html in $report_dir"
-                    cp "${report_dir}result.html" reports-final/
-                    html_found=true
-                    
-                    # Copy screenshots if they exist
-                    if [ -d "${report_dir}images" ]; then
-                        echo "✅ Found images directory in $report_dir"
-                        mkdir -p reports-final/images
-                        cp "${report_dir}images/"* reports-final/images/ 2>/dev/null
-                        echo "Screenshots copied: $(ls -1 reports-final/images/ 2>/dev/null | wc -l)"
-                    else
-                        echo "❌ No images directory found in $report_dir"
-                    fi
+            echo "Reports directory structure:"
+            find reports -ls
+            
+            # Find the latest timestamped report directory
+            latest_report_dir=$(find reports -maxdepth 1 -type d -name "20*" | sort | tail -1)
+            
+            if [ -n "$latest_report_dir" ] && [ -d "$latest_report_dir" ]; then
+                echo "Processing report directory: $latest_report_dir"
+                
+                # Copy result.html
+                if [ -f "${latest_report_dir}/result.html" ]; then
+                    echo "✅ Copying result.html"
+                    cp "${latest_report_dir}/result.html" reports-final/
+                else
+                    echo "❌ No result.html found"
                 fi
-            done
-        fi
-
-        if [ "$html_found" = false ]; then
-            echo "❌ No result.html found in expected location"
-            echo "Creating a debug report..."
-            echo "<html><body><h1>Debug Info</h1><p>No result.html found. Check logs for details.</p></body></html>" > reports-final/debug.html
+                
+                # Copy screenshots from images directory
+                if [ -d "${latest_report_dir}/images" ]; then
+                    echo "✅ Found images directory with screenshots"
+                    ls -la "${latest_report_dir}/images/"
+                    
+                    # Create images directory and copy screenshots
+                    mkdir -p reports-final/images
+                    cp "${latest_report_dir}/images/"* reports-final/images/ 2>/dev/null
+                    
+                    screenshot_count=$(ls -1 "${latest_report_dir}/images/" 2>/dev/null | wc -l)
+                    echo "Screenshots copied: $screenshot_count"
+                else
+                    echo "ℹ️  No images directory found"
+                    echo "This means reportStep() is not creating screenshots"
+                    echo "Check if:"
+                    echo "1. You're calling reportStep() in your test methods"
+                    echo "2. The 'node' variable is properly initialized"
+                fi
+                
+                # Also copy any other files that might be useful
+                find "$latest_report_dir" -type f -name "*.css" -exec cp {} reports-final/ \; 2>/dev/null || true
+                find "$latest_report_dir" -type f -name "*.js" -exec cp {} reports-final/ \; 2>/dev/null || true
+            else
+                echo "❌ No timestamped report directories found"
+            fi
+        else
+            echo "❌ No reports directory found"
         fi
 
         echo ""
-        echo "Final reports-final contents:"
-        find reports-final -type f -ls 2>/dev/null || echo "Nothing collected"
-        echo "================================="
-      displayName: 'Collect Found Files'
+        echo "Final collection results:"
+        find reports-final -type f -ls 2>/dev/null || echo "No files collected"
+      displayName: 'Collect ExtentReports and Screenshots'
       condition: always()
 
-    # ALWAYS publish something, even if empty
     - task: PublishBuildArtifacts@1
       inputs:
         pathToPublish: 'reports-final'
@@ -671,14 +578,25 @@ jobs:
       condition: always()
 
     - script: |
-        echo "=== FINAL SUMMARY ==="
+        echo "=== EXECUTION SUMMARY ==="
         echo "HTML report: $(ls reports-final/result.html >/dev/null 2>&1 && echo "✅ Found" || echo "❌ Missing")"
         echo "Screenshots: $(find reports-final/images -type f 2>/dev/null | wc -l) files"
         echo ""
-        echo "If screenshots are missing, check:"
-        echo "1. Are you calling reportStep() in your test methods?"
-        echo "2. Is the WebDriver initialized when takeSnap() is called?"
-        echo "3. Check the comprehensive search output above for clues"
+        echo "Artifact published: TestReports-$(testSuite)"
+        echo ""
+        if [ ! -d "reports-final/images" ] || [ $(find reports-final/images -type f 2>/dev/null | wc -l) -eq 0 ]; then
+            echo "⚠️  NO SCREENSHOTS FOUND"
+            echo ""
+            echo "TO FIX SCREENSHOTS:"
+            echo "1. In Web_Html_Reporter.java @BeforeClass method, add:"
+            echo "   node = test.createNode(\"Test Steps\");"
+            echo ""
+            echo "2. Or change reportStep() to use 'test' instead of 'node'"
+            echo ""
+            echo "3. Make sure you're calling reportStep() in your @Test methods"
+        else
+            echo "✅ Screenshots successfully collected!"
+        fi
         echo "=================================="
-      displayName: 'Final Summary'
+      displayName: 'Execution Summary'
       condition: always()
