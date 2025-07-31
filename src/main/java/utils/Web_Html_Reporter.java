@@ -51,6 +51,8 @@ public class Web_Html_Reporter extends WebImplementationBase {
 		test.assignAuthor(testAuthor);
 		test.assignCategory(category);
 		test.assignCategory(executedBy);
+ 
+    node = test.createNode("Test Steps");
 
 	}
 
