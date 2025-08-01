@@ -1083,19 +1083,11 @@ public class WebImplementationBase implements ExcelSpecificActionsForWeb, WebSpe
 	public void LaunchBrowser(String browser) {
 		switch (browser.toLowerCase()) {
 		case "chrome":
+			
+			options1.addArguments("--remote-allow-origins=*");
 			driver = new ChromeDriver();
 			driver.manage().window().maximize();
 
-			// Initialize DevTools for Chrome
-			DevTools devTools = ((ChromeDriver) driver).getDevTools();
-			devTools.createSession();
-			devTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty()));
-
-			// Add listener for network responses
-			devTools.addListener(Network.responseReceived(), response -> {
-				System.out.println("Response received: " + response.getResponse().getUrl());
-				trackedRequests.put(response.getRequestId(), response.getResponse());
-			});
 
 			break;
 
