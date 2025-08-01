@@ -1081,34 +1081,51 @@ public class WebImplementationBase implements ExcelSpecificActionsForWeb, WebSpe
 
 	@Override
 	public void LaunchBrowser(String browser) {
-		switch (browser.toLowerCase()) {
-		case "chrome":
-			
-			options1.addArguments("--remote-allow-origins=*");
-			driver = new ChromeDriver();
-			driver.manage().window().maximize();
+	    switch (browser.toLowerCase()) {
+	        case "chrome":
+	           
 
+	            ChromeOptions chromeOptions = new ChromeOptions();
+	            chromeOptions.addArguments("--headless=new"); // modern headless mode
+	            chromeOptions.addArguments("--no-sandbox");
+	            chromeOptions.addArguments("--disable-dev-shm-usage");
+	            chromeOptions.addArguments("--disable-gpu");
+	            chromeOptions.addArguments("--window-size=1920,1080");
 
-			break;
+	            // Avoid session not created due to profile lock
+	            String uniqueUserDataDir = System.getProperty("java.io.tmpdir") + "/chrome-profile-" + System.currentTimeMillis();
+	            chromeOptions.addArguments("--user-data-dir=" + uniqueUserDataDir);
 
-		case "edge":
-			EdgeOptions options1 = new EdgeOptions();
-			options1.addArguments("--remote-allow-origins=*");
-			driver = new EdgeDriver(options1);
-			break;
+	            driver = new ChromeDriver(chromeOptions);
+	            break;
 
-		case "firefox":
-			driver = new FirefoxDriver();
-			break;
+	        case "edge":
+	          //  WebDriverManager.edgedriver().setup();
 
-		case "safari":
-			driver = new SafariDriver();
-			break;
+	            EdgeOptions edgeOptions = new EdgeOptions();
+	            edgeOptions.addArguments("--remote-allow-origins=*");
+	            driver = new EdgeDriver(edgeOptions);
+	            driver.manage().window().maximize();
+	            break;
 
-		default:
-			throw new RuntimeException("Unsupported browser: " + browser);
-		}
+	        case "firefox":
+	          //  WebDriverManager.firefoxdriver().setup();
+
+	            driver = new FirefoxDriver();
+	            driver.manage().window().maximize();
+	            break;
+
+	        case "safari":
+	            // SafariDriver doesn't need WebDriverManager
+	            driver = new SafariDriver();
+	             driver.manage().window().maximize();
+	            break;
+
+	        default:
+	            throw new RuntimeException("Unsupported browser: " + browser);
+	    }
 	}
+
 
 	@Override
 	public String getConfigurations(String key) {
